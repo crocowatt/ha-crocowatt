@@ -91,8 +91,24 @@
       "charged_kwh": {
         "name": "Energy delivered"
       },
+      "capacity_kwh": {
+        "name": "Battery capacity"
+      },
       "soc_pct": {
         "name": "State of charge"
+      },
+      "mode": {
+        "name": "Charging mode",
+        "state": {
+          "off": "Off",
+          "sun": "Solar",
+          "eco": "Eco",
+          "turbo": "Turbo",
+          "goal": "Goal"
+        }
+      },
+      "ev_name": {
+        "name": "EV name"
       },
       "status": {
         "name": "Charging status",
@@ -108,6 +124,74 @@
     "binary_sensor": {
       "on": {
         "name": "Power status"
+      }
+    },
+    "event": {
+      "notification": {
+        "name": "Event",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "system_started": "Controller started",
+              "system_stopped": "Controller stopped",
+              "system_restart_requested": "Restart requested",
+              "control_loop_failed": "Control loop failed",
+              "database_rolled_back": "Database rolled back",
+              "asset_created": "Device added",
+              "asset_updated": "Device settings changed",
+              "asset_deleted": "Device removed",
+              "asset_enabled": "Device enabled",
+              "asset_disabled": "Device disabled",
+              "asset_online": "Device online",
+              "asset_offline": "Device offline",
+              "asset_fault_detected": "Device reported a fault",
+              "asset_fault_clear": "Device fault cleared",
+              "charger_plugged_in": "Vehicle plugged in",
+              "charger_unplugged": "Vehicle unplugged",
+              "plugin_enabled": "Plugin enabled",
+              "plugin_disabled": "Plugin disabled",
+              "plugin_load_failed": "Plugin failed to load",
+              "plugin_safe_mode_changed": "Plugin safe mode changed",
+              "control_mode_changed": "Control mode changed",
+              "manual_override_activated": "Manual override activated",
+              "manual_override_released": "Manual override ended",
+              "external_control_acquired": "External control request activated",
+              "external_control_released": "External control request ended",
+              "charging_session_created": "Charging session created",
+              "charging_session_updated": "Charging session updated",
+              "charging_session_finished": "Charging target or limit reached",
+              "charging_session_ended": "Charging session ended",
+              "charging_session_target_at_risk": "Charging target at risk",
+              "optimizer_enabled": "Optimizer enabled",
+              "optimizer_disabled": "Optimizer disabled",
+              "optimizer_failed": "Optimization failed",
+              "day_ahead_prices_updated": "Day-ahead prices updated",
+              "day_ahead_prices_failed": "Could not update day-ahead prices",
+              "weather_forecast_updated": "Weather forecast updated",
+              "weather_forecast_failed": "Could not update weather forecast",
+              "site_settings_changed": "Site settings changed",
+              "control_settings_changed": "Control settings changed",
+              "optimizer_settings_changed": "Optimizer settings changed",
+              "tariff_changed": "Tariff changed",
+              "data_provider_changed": "Data source changed",
+              "mcp_enabled": "MCP enabled",
+              "mcp_disabled": "MCP disabled",
+              "mcp_connection_added": "MCP connection added",
+              "mcp_connection_revoked": "MCP connection revoked",
+              "mcp_connection_paused": "MCP connection paused",
+              "mcp_connection_resumed": "MCP connection resumed",
+              "mcp_write_access_changed": "MCP write access changed",
+              "api_token_created": "API token created",
+              "api_token_deleted": "API token revoked",
+              "backup_started": "Backup started",
+              "backup_completed": "Backup completed",
+              "backup_failed": "Backup failed",
+              "restore_staged": "Backup ready to restore",
+              "restore_applied": "Backup restored",
+              "other": "Other event"
+            }
+          }
+        }
       }
     }
   }

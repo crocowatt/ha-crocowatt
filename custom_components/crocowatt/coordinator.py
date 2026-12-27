@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import random
+from collections import deque
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
@@ -12,12 +13,13 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import DOMAIN, EMS
+from .const import DOMAIN, EMS, EVENT_CROCOWATT
 from .stream import (
     Device,
     InvalidAuth,
     InvalidStream,
     Snapshot,
+    StreamEvent,
     WrongInstallation,
     connect,
     receive,
@@ -38,31 +40,33 @@ class CrocowattCoordinator(DataUpdateCoordinator[dict[str, Device]]):
         self._registry = dr.async_get(hass)
         self._hub_id: str | None = None
         self._sequence = -1
+        self._recent_events: deque[tuple[int, int]] = deque(maxlen=256)
 
     def identifiers(self, key: str) -> set[tuple[str, str]]:
         return {(DOMAIN, f"{self.registry_id}:{key}")}
 
-    async def async_connect(self) -> aiohttp.ClientWebSocketResponse:
+    async def async_connect(
+        self,
+    ) -> tuple[aiohttp.ClientWebSocketResponse, tuple[StreamEvent, ...]]:
         """Always resynchronize from a complete, validated first frame."""
         data = self.entry.data
         ws, snapshot = await connect(self._session, data[CONF_URL], data[CONF_TOKEN])
         try:
             self._sequence = -1
-            self._apply(snapshot)
+            return ws, self._apply(snapshot)
         except BaseException:
             await ws.close()
             raise
-        return ws
 
     @callback
-    def _apply(self, snapshot: Snapshot) -> None:
+    def _apply(self, snapshot: Snapshot) -> tuple[StreamEvent, ...]:
         if snapshot.ems_id != self.entry.unique_id:
             raise WrongInstallation
         if snapshot.sequence <= self._sequence:
-            return
+            return ()
         self._sequence = snapshot.sequence
         if self.last_update_success and self.data == snapshot.devices:
-            return
+            return snapshot.events
 
         for key, device in snapshot.devices.items():
             previous = self.data.get(key) if self.data else None
@@ -92,16 +96,53 @@ class CrocowattCoordinator(DataUpdateCoordinator[dict[str, Device]]):
                     via_device_id=self._hub_id,
                 )
         self.async_set_updated_data(snapshot.devices)
+        return snapshot.events
 
-    async def async_listen(self, ws: aiohttp.ClientWebSocketResponse | None) -> None:
+    @callback
+    def _forward_event(self, event: StreamEvent) -> None:
+        identity = (event.event_id, event.ts_utc_s)
+        if identity in self._recent_events:
+            return
+        self._recent_events.append(identity)
+        device_id = self._hub_id
+        if event.asset_id is not None:
+            key = f"asset:{event.asset_id}"
+            if key not in self.data and f"{key}:battery" in self.data:
+                key += ":battery"
+            if device := self._registry.async_get_device(
+                identifiers=self.identifiers(key)
+            ):
+                device_id = device.id
+        self.hass.bus.async_fire(
+            EVENT_CROCOWATT,
+            {
+                "config_entry_id": self.entry.entry_id,
+                "device_id": device_id,
+                "event_id": event.event_id,
+                "event_type": event.event_type,
+                "ts_utc_s": event.ts_utc_s,
+                "category": event.category,
+                "severity": event.severity,
+                "asset_id": event.asset_id,
+                "event_data": event.event_data,
+            },
+        )
+
+    async def async_listen(
+        self,
+        ws: aiohttp.ClientWebSocketResponse | None,
+        events: tuple[StreamEvent, ...],
+    ) -> None:
         """Close failed sockets before reconnecting, including on entry unload."""
         delay = 1
         while True:
             try:
                 if ws is None:
-                    ws = await self.async_connect()
+                    ws, events = await self.async_connect()
                 while True:
-                    self._apply(await receive(ws))
+                    for event in events:
+                        self._forward_event(event)
+                    events = self._apply(await receive(ws))
                     delay = 1
             except InvalidAuth:
                 self.async_set_update_error(ConnectionError("Crocowatt token rejected"))

@@ -1,4 +1,4 @@
-"""Power, energy, state of charge and charger status sensors."""
+"""Power, energy, battery and EV charging sensors."""
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -10,7 +10,7 @@ from homeassistant.const import PERCENTAGE, UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import CHARGER_STATES
+from .const import CHARGER_MODES, CHARGER_STATES
 from .coordinator import CrocowattCoordinator, CrocowattEntry
 from .entity import CrocowattEntity, discover
 
@@ -57,6 +57,13 @@ DESCRIPTIONS.update(
         for key in ENERGY
     }
 )
+DESCRIPTIONS["capacity_kwh"] = SensorEntityDescription(
+    key="capacity_kwh",
+    device_class=SensorDeviceClass.ENERGY_STORAGE,
+    native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+    state_class=SensorStateClass.MEASUREMENT,
+    suggested_display_precision=2,
+)
 DESCRIPTIONS["soc_pct"] = SensorEntityDescription(
     key="soc_pct",
     device_class=SensorDeviceClass.BATTERY,
@@ -69,6 +76,12 @@ DESCRIPTIONS["status"] = SensorEntityDescription(
     device_class=SensorDeviceClass.ENUM,
     options=list(CHARGER_STATES),
 )
+DESCRIPTIONS["mode"] = SensorEntityDescription(
+    key="mode",
+    device_class=SensorDeviceClass.ENUM,
+    options=list(CHARGER_MODES),
+)
+DESCRIPTIONS["ev_name"] = SensorEntityDescription(key="ev_name")
 
 
 async def async_setup_entry(

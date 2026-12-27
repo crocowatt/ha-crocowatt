@@ -13,14 +13,14 @@ from homeassistant.helpers.device_registry import DeviceEntry
 from .coordinator import CrocowattCoordinator, CrocowattEntry
 from .stream import InvalidAuth, InvalidStream, SetupRequired, WrongInstallation
 
-PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR)
+PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR, Platform.EVENT)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CrocowattEntry) -> bool:
     """Load entities from the first snapshot and continue on the same connection."""
     coordinator = CrocowattCoordinator(hass, entry)
     try:
-        ws = await coordinator.async_connect()
+        ws, events = await coordinator.async_connect()
     except InvalidAuth as err:
         raise ConfigEntryAuthFailed("Crocowatt rejected the API token") from err
     except WrongInstallation as err:
@@ -37,10 +37,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: CrocowattEntry) -> bool:
         raise ConfigEntryNotReady("Cannot connect to Crocowatt") from err
 
     entry.runtime_data = coordinator
+    try:
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    except BaseException:
+        await ws.close()
+        raise
     entry.async_create_background_task(
-        hass, coordinator.async_listen(ws), "Crocowatt stream"
+        hass, coordinator.async_listen(ws, events), "Crocowatt stream"
     )
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 

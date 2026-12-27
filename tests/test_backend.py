@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 import pytest_socket
 from homeassistant import config_entries
+from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -81,6 +82,19 @@ async def test_backend(hass, enable_custom_integrations, tmp_path, running_app):
     assert entry.state is config_entries.ConfigEntryState.LOADED
     assert entry.unique_id is None  # Test platform has no hardware ID.
     assert not hass.states.async_all("sensor")
+    notifications = []
+    car_assigned = asyncio.Event()
+
+    @callback
+    def capture(event):
+        notifications.append(event)
+        if (
+            event.data["event_type"] == "charging_session_updated"
+            and event.data["event_data"].get("vehicle_name") == "Family EV"
+        ):
+            car_assigned.set()
+
+    unsub = hass.bus.async_listen("crocowatt_event", capture)
     ids = {}
     for driver, (_, kind, name) in drivers.items():
         body = {"plugin": driver, "kind": kind, "name": name}
@@ -103,6 +117,46 @@ async def test_backend(hass, enable_custom_integrations, tmp_path, running_app):
     await expect(f"{ids['grid_meter']}:import_kwh", "123.456")
     await expect(f"{ids['inverter']}:battery:soc_pct", "52.5")
     await expect(f"{ids['charger']}:status", "connected")
+    await expect(f"{ids['charger']}:mode", "off")
+    await expect(f"{ids['inverter']}:battery:capacity_kwh", "12.5")
+    await expect("ems:capacity_kwh", "12.5")
+    car, _ = await hass.async_add_executor_job(
+        request,
+        port,
+        "POST",
+        "/api/vehicles",
+        {"name": "Family EV", "config": {"public_charging_cost_per_kwh": 0.5}},
+        admin,
+        201,
+    )
+    charger_id = int(ids["charger"].split(":")[1])
+    await hass.async_add_executor_job(
+        request,
+        port,
+        "PUT",
+        f"/api/control/chargers/{charger_id}/session",
+        {"mode": "turbo", "vehicle_id": car["id"]},
+        admin,
+    )
+    await expect(f"{ids['charger']}:mode", "turbo")
+    await expect(f"{ids['charger']}:ev_name", "Family EV")
+    async with asyncio.timeout(6):
+        await car_assigned.wait()
+    updates = [
+        e.data
+        for e in notifications
+        if e.data["event_type"] == "charging_session_updated"
+    ]
+    assert updates[-1]["asset_id"] == charger_id
+    assert (
+        updates[-1]["device_id"]
+        == er.async_get(hass)
+        .async_get(reading(f"{ids['charger']}:mode").entity_id)
+        .device_id
+    )
+    assert len({e.data["event_id"] for e in notifications}) == len(notifications)
+    assert sum(e.data["event_type"] == "asset_created" for e in notifications) == 3
+    unsub()
     assert (
         len(dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)) == 5
     )

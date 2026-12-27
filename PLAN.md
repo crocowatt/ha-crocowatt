@@ -17,6 +17,7 @@ Add **`GET /api/stream`** as a read-only WebSocket for the latest available meas
 2. Send a complete JSON snapshot on connection and after each completed cycle, normally once per second. Devices update at their own pace. `reported_at_utc_ms` records when the EMS produced the snapshot. Each device's `measured_at_utc_s` stays unchanged until a new reading arrives.
 3. Use the same snapshot for discovery, updates and reconnect. During startup, wait for the first valid snapshot. A slow client can skip frames because the next frame is complete. Include a schema version, sequence, platform device ID when available, site totals and device list. Each device carries a stable ID, kind, display name, optional model and serial, availability and supported readings.
 4. Reading keys are defined by the schema. Keep supported keys present through outages. A missing key means unsupported, `null` means temporarily unavailable and `0` is a real reading. Ignore unknown optional keys. Reject incompatible major versions before applying any state. Scope sequence checks to the current connection so an EMS restart can reset the sequence.
+5. Attach new notifications as an optional `events` array to the next snapshot for each connected client. Keep these out of the cached reconnect snapshot. Forward event codes and selected device and session fields without account details.
 
 In this example, the EMS publishes a snapshot five seconds after the grid meter's last reading.
 
@@ -64,12 +65,12 @@ Use the existing `compute_asset_power` conventions. Positive grid power means im
 
 | HA device | Latest readings | Hardware kWh counters |
 |---|---|---|
-| Crocowatt EMS | Total consumption, grid, total PV and total battery power, combined battery state of charge | PV production, battery charge and discharge totals |
+| Crocowatt EMS | Total consumption, grid, total PV and total battery power, combined battery state of charge and capacity | PV production, battery charge and discharge totals |
 | Grid meter | Signed grid power, separate import and export power, available phase powers | Import and export |
 | PV inverter | Production power | Production |
-| Battery system | State of charge and signed power | Charge and discharge |
+| Battery system | State of charge, capacity and signed power | Charge and discharge |
 | Smart load | Consumption power and measured status | Consumption |
-| EV charger | Power and charger state | Energy delivered across sessions |
+| EV charger | Power, charger state, active charging mode and selected EV name | Energy delivered across sessions |
 | Submeter, when present | Measured power | Consumption where supported |
 
 1. Compute total consumption as `grid_w + solar_w + battery_w`. This includes EV charging and smart loads. The existing `home_w()` subtracts both. Only the enabled grid meter contributes to grid totals.
@@ -92,7 +93,8 @@ Extend `register_realtime_routes` and reuse the delivery logic in `realtime_hub:
 2. **Connection.** Run one asynchronous reader per entry. Feed a [push coordinator](https://contributors.home-assistant.io/core/integrations/fetching-data/) without an update interval. Update only changed states. Stop the socket, listeners and retries on unload.
 3. **Recovery.** Mark sensors unavailable on stream loss or timeout. Retry transient failures with bounded exponential backoff and jitter. Replace state from the first valid snapshot on reconnect. A rejected token (`401`) or authorization loss (`1008` on this stream) starts [reauthentication](https://contributors.home-assistant.io/core/integrations/setup-failures/). Explain incomplete EMS setup (`428`) and unsupported firmware separately.
 4. **Discovery.** Register the EMS first, then [link devices through it](https://contributors.home-assistant.io/core/integrations/device-registry/). Derive entity unique IDs from the platform ID, asset channel and metric key. When the platform ID is absent, scope entities to the Home Assistant config entry instead. Reconcile inventory while connected. Preserve user names and IDs through renames and outages. Allow cleanup of confirmed removals. A stale device affects only its own readings and dependent totals.
-5. **Sensors.** Expose read-only sensors using the table above. Use translated enum states for charger status and a binary sensor for measured on/off feedback. No switches, services or writes to Crocowatt.
+5. **Sensors.** Expose read-only sensors using the table above. Use translated enum states for charger status and mode and a binary sensor for measured on/off feedback. No switches, services or writes to Crocowatt.
+6. **Events.** Process notifications independently of sensor changes. Show the latest event on the EMS event entity and fire `crocowatt_event` for automations with the corresponding Home Assistant device ID.
 
 ### Energy dashboard mapping
 
@@ -101,6 +103,7 @@ Extend `register_realtime_routes` and reuse the delivery logic in `realtime_hub:
 | Instantaneous power | `power` | `measurement` | W |
 | Hardware energy counters and their sums | `energy` | `total_increasing` | kWh |
 | Battery state of charge | `battery` | `measurement` | % |
+| Battery capacity | `energy_storage` | `measurement` | kWh |
 
 These follow [HA's sensor statistics rules](https://contributors.home-assistant.io/core/entities/sensor/#long-term-statistics) and [Energy dashboard requirements](https://www.home-assistant.io/docs/energy/faq/). HA recommends `total_increasing` for increasing counters that can periodically reset to zero.
 

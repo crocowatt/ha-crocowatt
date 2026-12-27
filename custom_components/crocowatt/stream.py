@@ -7,9 +7,10 @@ from dataclasses import dataclass
 from typing import Any
 
 import aiohttp
+from homeassistant.const import MAX_LENGTH_STATE_STATE
 from yarl import URL
 
-from .const import CHARGER_STATES, EMS
+from .const import CHARGER_MODES, CHARGER_STATES, EMS
 
 TIMEOUT = 15
 
@@ -43,12 +44,26 @@ class Device:
 
 
 @dataclass(frozen=True)
+class StreamEvent:
+    """One new event, independent of changes in sensor values."""
+
+    event_id: int
+    ts_utc_s: int
+    event_type: str
+    category: str
+    severity: str
+    asset_id: int | None
+    event_data: dict[str, str | int | float | bool]
+
+
+@dataclass(frozen=True)
 class Snapshot:
     """The authoritative inventory of an EMS at one point in time."""
 
     ems_id: str | None
     sequence: int
     devices: dict[str, Device]
+    events: tuple[StreamEvent, ...] = ()
 
 
 def normalize_url(address: str) -> str:
@@ -76,13 +91,69 @@ def _reading(key: str, value: Any) -> float | int | bool | str | None:
         if value == "unavailable":
             return "not_available"
         return value if value in CHARGER_STATES else None
+    if key == "mode":
+        return value if value in CHARGER_MODES else None
+    if key == "ev_name":
+        if not isinstance(value, str):
+            return None
+        name = value.strip()
+        return name if 0 < len(name) <= MAX_LENGTH_STATE_STATE else None
     if type(value) not in (float, int) or not math.isfinite(value):
+        return None
+    if key == "capacity_kwh" and value <= 0:
         return None
     if key.endswith("_kwh") and value < 0:
         return None
     if key == "soc_pct" and not 0 <= value <= 100:
         return None
     return value
+
+
+def _event(record: Any) -> StreamEvent | None:
+    """Ignore malformed notifications without interrupting the measurement stream."""
+    if not isinstance(record, dict):
+        return None
+    asset_id = record.get("asset_id")
+    details = record.get("event_data", {})
+    if (
+        any(
+            type(record.get(key)) is not int or record[key] <= 0
+            for key in ("id", "ts_utc_s")
+        )
+        or any(
+            not isinstance(record.get(key), str) or not record[key]
+            for key in ("event_type", "category")
+        )
+        or record.get("severity") not in ("info", "warning", "error")
+        or (asset_id is not None and (type(asset_id) is not int or asset_id <= 0))
+        or not isinstance(details, dict)
+    ):
+        return None
+    safe = {}
+    for key in ("asset_name", "asset_kind", "vehicle_name", "mode"):
+        if isinstance(value := details.get(key), str):
+            safe[key] = value
+    for key in (
+        "session_id",
+        "target_energy_wh",
+        "delivered_energy_wh",
+        "shortfall_wh",
+        "target_soc_pct",
+        "departure_utc_s",
+    ):
+        if type(value := details.get(key)) in (int, float) and math.isfinite(value):
+            safe[key] = value
+    if isinstance(details.get("target_reached"), bool):
+        safe["target_reached"] = details["target_reached"]
+    return StreamEvent(
+        record["id"],
+        record["ts_utc_s"],
+        record["event_type"],
+        record["category"],
+        record["severity"],
+        asset_id,
+        safe,
+    )
 
 
 def parse_snapshot(payload: str) -> Snapshot:
@@ -131,7 +202,13 @@ def parse_snapshot(payload: str) -> Snapshot:
                 model=model if isinstance(model, str) else None,
                 serial=serial if isinstance(serial, str) else None,
             )
-        return Snapshot(ems_id, data["sequence"], devices)
+        records = data.get("events")
+        events = (
+            tuple(event for row in records if (event := _event(row)))
+            if isinstance(records, list)
+            else ()
+        )
+        return Snapshot(ems_id, data["sequence"], devices, events)
     except (ValueError, KeyError, TypeError, OverflowError, RecursionError) as err:
         raise InvalidStream from err
 

@@ -91,8 +91,24 @@
       "charged_kwh": {
         "name": "Geleverde laadenergie"
       },
+      "capacity_kwh": {
+        "name": "Batterijcapaciteit"
+      },
       "soc_pct": {
         "name": "Laadniveau"
+      },
+      "mode": {
+        "name": "Laadmodus",
+        "state": {
+          "off": "Uit",
+          "sun": "Solar",
+          "eco": "Eco",
+          "turbo": "Turbo",
+          "goal": "Goal"
+        }
+      },
+      "ev_name": {
+        "name": "EV-naam"
       },
       "status": {
         "name": "Laadstatus",
@@ -108,6 +124,74 @@
     "binary_sensor": {
       "on": {
         "name": "Schakelstatus"
+      }
+    },
+    "event": {
+      "notification": {
+        "name": "Gebeurtenis",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "system_started": "Controller gestart",
+              "system_stopped": "Controller gestopt",
+              "system_restart_requested": "Herstart aangevraagd",
+              "control_loop_failed": "Regelkring uitgevallen",
+              "database_rolled_back": "Databank teruggezet",
+              "asset_created": "Apparaat toegevoegd",
+              "asset_updated": "Apparaatinstellingen gewijzigd",
+              "asset_deleted": "Apparaat verwijderd",
+              "asset_enabled": "Apparaat ingeschakeld",
+              "asset_disabled": "Apparaat uitgeschakeld",
+              "asset_online": "Apparaat online",
+              "asset_offline": "Apparaat offline",
+              "asset_fault_detected": "Apparaat meldt een storing",
+              "asset_fault_clear": "Apparaatstoring verholpen",
+              "charger_plugged_in": "Voertuig aangesloten",
+              "charger_unplugged": "Voertuig losgekoppeld",
+              "plugin_enabled": "Plugin ingeschakeld",
+              "plugin_disabled": "Plugin uitgeschakeld",
+              "plugin_load_failed": "Plugin laden mislukt",
+              "plugin_safe_mode_changed": "Veilige modus voor plugins gewijzigd",
+              "control_mode_changed": "Regelmodus gewijzigd",
+              "manual_override_activated": "Handmatige sturing gestart",
+              "manual_override_released": "Handmatige sturing beëindigd",
+              "external_control_acquired": "Verzoek om externe sturing actief",
+              "external_control_released": "Verzoek om externe sturing beëindigd",
+              "charging_session_created": "Laadsessie aangemaakt",
+              "charging_session_updated": "Laadsessie bijgewerkt",
+              "charging_session_finished": "Laaddoel of laadlimiet bereikt",
+              "charging_session_ended": "Laadsessie beëindigd",
+              "charging_session_target_at_risk": "Laaddoel in gevaar",
+              "optimizer_enabled": "Optimizer ingeschakeld",
+              "optimizer_disabled": "Optimizer uitgeschakeld",
+              "optimizer_failed": "Optimalisatie mislukt",
+              "day_ahead_prices_updated": "Day-aheadprijzen bijgewerkt",
+              "day_ahead_prices_failed": "Day-aheadprijzen bijwerken mislukt",
+              "weather_forecast_updated": "Weersverwachting bijgewerkt",
+              "weather_forecast_failed": "Weersverwachting bijwerken mislukt",
+              "site_settings_changed": "Locatie-instellingen gewijzigd",
+              "control_settings_changed": "Regelinstellingen gewijzigd",
+              "optimizer_settings_changed": "Optimizerinstellingen gewijzigd",
+              "tariff_changed": "Tarief gewijzigd",
+              "data_provider_changed": "Gegevensbron gewijzigd",
+              "mcp_enabled": "MCP ingeschakeld",
+              "mcp_disabled": "MCP uitgeschakeld",
+              "mcp_connection_added": "MCP-koppeling toegevoegd",
+              "mcp_connection_revoked": "MCP-koppeling ingetrokken",
+              "mcp_connection_paused": "MCP-koppeling gepauzeerd",
+              "mcp_connection_resumed": "MCP-koppeling hervat",
+              "mcp_write_access_changed": "MCP-schrijftoegang gewijzigd",
+              "api_token_created": "API-token aangemaakt",
+              "api_token_deleted": "API-token ingetrokken",
+              "backup_started": "Back-up gestart",
+              "backup_completed": "Back-up voltooid",
+              "backup_failed": "Back-up mislukt",
+              "restore_staged": "Back-up klaar voor herstel",
+              "restore_applied": "Back-up teruggezet",
+              "other": "Andere gebeurtenis"
+            }
+          }
+        }
       }
     }
   }

@@ -207,7 +207,7 @@ async def test_devices_added_and_removed(hass, ems):
     entry = await setup(hass, ems)
     peer = ems.frame
     peer["ems"]["values"].update(
-        solar_kwh=8334.39, charge_kwh=120.5, discharge_kwh=103.3
+        solar_kwh=8334.39, charge_kwh=120.5, discharge_kwh=103.3, capacity_kwh=10.24
     )
     for device_id, kind, values in [
         ("asset:1", "inverter", {"solar_w": 2070, "solar_kwh": 8334.39}),
@@ -218,6 +218,7 @@ async def test_devices_added_and_removed(hass, ems):
                 "battery_w": -720,
                 "charge_kwh": 120.5,
                 "discharge_kwh": 103.3,
+                "capacity_kwh": 10.24,
                 "soc_pct": 79.7,
             },
         ),
@@ -247,6 +248,12 @@ async def test_devices_added_and_removed(hass, ems):
     assert state(hass, "asset:3:on", "binary_sensor").state == "off"
     assert state(hass, "asset:2:status").state == "connected"
     assert state(hass, "ems:solar_kwh").state == "8334.39"
+    for key in ("ems:capacity_kwh", "asset:1:battery:capacity_kwh"):
+        capacity = state(hass, key)
+        assert capacity.state == "10.24"
+        assert capacity.attributes["device_class"] == "energy_storage"
+        assert capacity.attributes["unit_of_measurement"] == "kWh"
+        assert capacity.attributes["state_class"] == "measurement"
     assert (
         len(dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)) == 6
     )
@@ -265,15 +272,67 @@ async def test_devices_added_and_removed(hass, ems):
     removed = peer["devices"].pop()
     peer["devices"][-1]["values"]["status"] = "charging"
     peer["devices"][-1]["values"]["charged_kwh"] = None
+    peer["devices"][-2]["values"]["capacity_kwh"] = 0
+    peer["ems"]["values"]["capacity_kwh"] = None
     await ems.push()
     await eventually(lambda: state(hass, "asset:2:status").state == "charging")
     assert state(hass, "asset:3:on", "binary_sensor").state == STATE_UNAVAILABLE
     assert state(hass, "asset:2:charged_kwh").state == STATE_UNAVAILABLE
+    assert state(hass, "asset:1:battery:capacity_kwh").state == STATE_UNAVAILABLE
+    assert state(hass, "ems:capacity_kwh").state == STATE_UNAVAILABLE
     removed["values"]["on"] = True
     peer["devices"].append(removed)
     await ems.push()
     await eventually(lambda: state(hass, "asset:3:on", "binary_sensor").state == "on")
     assert len(hass.states.async_all("binary_sensor")) == 1
+
+
+async def test_charger_session_sensors(hass, ems):
+    charger = {
+        "id": "asset:2",
+        "name": "Driveway",
+        "kind": "charger",
+        "online": True,
+        "measured_at_utc_s": 1798761595,
+        "values": {"status": "connected", "mode": "off", "ev_name": None},
+    }
+    ems.frame["devices"].append(charger)
+    await setup(hass, ems)
+    mode = state(hass, "asset:2:mode")
+    assert mode.state == "off"
+    assert mode.attributes["device_class"] == "enum"
+    assert mode.attributes["options"] == ["off", "sun", "eco", "turbo", "goal"]
+    assert state(hass, "asset:2:ev_name").state == STATE_UNAVAILABLE
+
+    for selected, ev_name in (("sun", "Zoë"), ("goal", "EV 2")):
+        charger["values"].update(mode=selected, ev_name=ev_name)
+        await ems.push()
+        await eventually(
+            lambda expected=selected: hass.states.get(mode.entity_id).state == expected
+        )
+        assert state(hass, "asset:2:ev_name").state == ev_name
+
+    charger["values"].update(mode="unsupported", ev_name="  ")
+    await ems.push()
+    await eventually(lambda: hass.states.get(mode.entity_id).state == STATE_UNAVAILABLE)
+    assert state(hass, "asset:2:ev_name").state == STATE_UNAVAILABLE
+    assert state(hass, "asset:2:status").state == "connected"
+
+    charger["values"].update(mode="turbo", ev_name="Zoë")
+    await ems.push()
+    await eventually(lambda: hass.states.get(mode.entity_id).state == "turbo")
+    charger["values"].update(status="available", mode=None, ev_name=None)
+    await ems.push()
+    await eventually(lambda: state(hass, "asset:2:status").state == "available")
+    assert state(hass, "asset:2:mode").state == STATE_UNAVAILABLE
+    assert state(hass, "asset:2:ev_name").state == STATE_UNAVAILABLE
+
+    charger["online"] = False
+    charger["values"].update(mode="eco", ev_name="Zoë")
+    await ems.push()
+    await eventually(lambda: state(hass, "asset:2:status").state == STATE_UNAVAILABLE)
+    assert state(hass, "asset:2:mode").state == STATE_UNAVAILABLE
+    assert state(hass, "asset:2:ev_name").state == STATE_UNAVAILABLE
 
 
 async def test_revocation_and_token_replacement(hass, ems):

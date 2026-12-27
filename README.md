@@ -11,6 +11,8 @@ Monitor a Crocowatt EMS over the local network. The integration opens one read-o
 
 Use Home Assistant Core 2026.9 or newer and a Crocowatt app build that supports `GET /api/stream`. The stream needs no database migration.
 
+Version 0.2.0 adds battery capacity, charging mode, EV name and events. These features require a Crocowatt app build that sends the new fields. Earlier versions of the stream still supply their existing sensors.
+
 ### Install with HACS
 
 [Open Crocowatt in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=crocowatt&repository=ha-crocowatt&category=integration) and add the repository when prompted. To add it manually, open **HACS → ⋮ → Custom repositories**, paste `https://github.com/crocowatt/ha-crocowatt`, choose **Integration** and select **Add**.
@@ -53,6 +55,30 @@ Grid import and battery discharge are positive. Export and charging are negative
 - HA Recorder builds statistics from the first observed value. If the meter keeps counting during a disconnect, HA can record the increase when the stream resumes. It cannot reconstruct the timing or recover readings lost to a meter reset during the outage.
 - The integration exposes the measurements available from each device. Power-only devices have no estimated kWh sensor. A missing energy register on one inverter prevents a misleading partial site total.
 - Hybrid systems report separate solar and battery devices. Battery packs that share a single measurement channel appear as one battery system. Multiple batteries need known capacities for a weighted state of charge. A composite smart load exposes its physical members once.
+- **Battery capacity** shows the full capacity in kWh reported by each battery system. When the driver supplies no valid capacity, Crocowatt uses the capacity configured on the inverter. The EMS shows the sum only when every battery is online and its capacity is known. State of charge is a separate percentage.
+- **Charging mode** follows the active session in Crocowatt. The options are Off (`off`), Solar (`sun`), Eco (`eco`), Turbo (`turbo`) and Goal (`goal`). **EV name** shows the vehicle selected for that session. It stays unavailable until a vehicle is selected. Both sensors become unavailable when the managed session ends or the vehicle is unplugged.
+
+## Events and automations
+
+The **Event** entity on the EMS shows the latest notification. Each new notification also fires a `crocowatt_event` on the Home Assistant event bus, even when the sensor values stay the same. Events use the existing WebSocket. Events missed during a disconnect are never replayed.
+
+For example, this automation creates a notification when a vehicle is plugged in.
+
+```yaml
+alias: Crocowatt EV connected
+triggers:
+  - trigger: event
+    event_type: crocowatt_event
+    event_data:
+      event_type: charger_plugged_in
+actions:
+  - action: persistent_notification.create
+    data:
+      title: EV connected
+      message: "{{ trigger.event.data.event_data.get('asset_name', 'Charger') }} is connected."
+```
+
+Other useful event types include `asset_offline`, `asset_fault_detected` and `charging_session_target_at_risk`. To inspect them, listen for `crocowatt_event` in **Developer tools → Events**. Each event includes the Home Assistant `config_entry_id` and `device_id`, Crocowatt `event_id` and `asset_id`, Unix time in seconds (`ts_utc_s`), `event_type`, `category`, `severity` and an `event_data` object. The latter can include device, vehicle and session details. Account details, token names and local paths are excluded.
 
 ## Development
 
