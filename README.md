@@ -9,10 +9,6 @@ Monitor a Crocowatt EMS over the local network. The integration opens one read-o
 
 ## Installation
 
-Use Home Assistant Core 2026.9 or newer and a Crocowatt app build that supports `GET /api/stream`. The stream needs no database migration.
-
-Version 0.2.0 adds battery capacity, charging mode, EV name and events. These features require a Crocowatt app build that sends the new fields. Earlier versions of the stream still supply their existing sensors.
-
 ### Install with HACS
 
 [Open Crocowatt in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=crocowatt&repository=ha-crocowatt&category=integration) and add the repository when prompted. To add it manually, open **HACS → ⋮ → Custom repositories**, paste `https://github.com/crocowatt/ha-crocowatt`, choose **Integration** and select **Add**.
