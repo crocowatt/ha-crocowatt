@@ -1,0 +1,114 @@
+{
+  "title": "Crocowatt",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Crocowatt",
+        "description": "Enter the local Crocowatt address including http:// or https:// and a viewer API token. Use HTTPS when available. HTTP sends the token unencrypted.",
+        "data": {
+          "url": "Local EMS URL",
+          "token": "API token"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconnect to Crocowatt",
+        "description": "Enter the local Crocowatt address including http:// or https:// and a viewer API token. Use HTTPS when available. HTTP sends the token unencrypted.",
+        "data": {
+          "url": "Local EMS URL",
+          "token": "API token"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Replace the Crocowatt API token",
+        "description": "Enter a new viewer token for this EMS.",
+        "data": {
+          "token": "API token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The EMS rejected the API token.",
+      "cannot_connect": "Cannot reach the EMS. Check the URL and local network.",
+      "invalid_url": "Enter the local EMS URL, for example http://192.168.1.25:8080.",
+      "setup_required": "Complete initial setup on the EMS first.",
+      "invalid_stream": "Check the EMS address and update Crocowatt to a version with /api/stream support."
+    },
+    "abort": {
+      "already_configured": "This EMS is already configured.",
+      "unique_id_mismatch": "This is a different EMS. The original configuration was kept."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "consumption_w": {
+        "name": "Total consumption power"
+      },
+      "grid_w": {
+        "name": "Grid power"
+      },
+      "import_w": {
+        "name": "Grid import power"
+      },
+      "export_w": {
+        "name": "Grid export power"
+      },
+      "l1_w": {
+        "name": "L1 power"
+      },
+      "l2_w": {
+        "name": "L2 power"
+      },
+      "l3_w": {
+        "name": "L3 power"
+      },
+      "solar_w": {
+        "name": "Solar power"
+      },
+      "battery_w": {
+        "name": "Battery power"
+      },
+      "power_w": {
+        "name": "Power"
+      },
+      "import_kwh": {
+        "name": "Grid import"
+      },
+      "export_kwh": {
+        "name": "Grid export"
+      },
+      "solar_kwh": {
+        "name": "Solar production"
+      },
+      "charge_kwh": {
+        "name": "Energy charged"
+      },
+      "discharge_kwh": {
+        "name": "Energy discharged"
+      },
+      "consumption_kwh": {
+        "name": "Energy consumption"
+      },
+      "charged_kwh": {
+        "name": "Energy delivered"
+      },
+      "soc_pct": {
+        "name": "State of charge"
+      },
+      "status": {
+        "name": "Charging status",
+        "state": {
+          "not_available": "Unavailable",
+          "available": "Available",
+          "connected": "Connected",
+          "charging": "Charging",
+          "fault": "Fault"
+        }
+      }
+    },
+    "binary_sensor": {
+      "on": {
+        "name": "Power status"
+      }
+    }
+  }
+}

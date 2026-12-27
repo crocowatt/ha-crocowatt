@@ -1,0 +1,114 @@
+{
+  "title": "Crocowatt",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Verbinden met Crocowatt",
+        "description": "Vul het lokale Crocowatt-adres in met http:// of https:// en een API-token met leesrechten. Gebruik indien mogelijk HTTPS. Via HTTP wordt het token onversleuteld verstuurd.",
+        "data": {
+          "url": "Lokale EMS-URL",
+          "token": "API-token"
+        }
+      },
+      "reconfigure": {
+        "title": "Opnieuw verbinden met Crocowatt",
+        "description": "Vul het lokale Crocowatt-adres in met http:// of https:// en een API-token met leesrechten. Gebruik indien mogelijk HTTPS. Via HTTP wordt het token onversleuteld verstuurd.",
+        "data": {
+          "url": "Lokale EMS-URL",
+          "token": "API-token"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Het Crocowatt-API-token vervangen",
+        "description": "Voer een nieuw API-token met leesrechten in voor dit EMS.",
+        "data": {
+          "token": "API-token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Het EMS heeft het API-token geweigerd.",
+      "cannot_connect": "Kan het EMS niet bereiken. Controleer de URL en het lokale netwerk.",
+      "invalid_url": "Geef de lokale EMS-URL op, bijvoorbeeld http://192.168.1.25:8080.",
+      "setup_required": "Voltooi eerst de installatie op het EMS.",
+      "invalid_stream": "Controleer het EMS-adres en werk Crocowatt bij naar een versie met ondersteuning voor /api/stream."
+    },
+    "abort": {
+      "already_configured": "Dit EMS is al geconfigureerd.",
+      "unique_id_mismatch": "Dit is een ander EMS. De oorspronkelijke configuratie is behouden."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "consumption_w": {
+        "name": "Totaal verbruiksvermogen"
+      },
+      "grid_w": {
+        "name": "Netvermogen"
+      },
+      "import_w": {
+        "name": "Afnamevermogen"
+      },
+      "export_w": {
+        "name": "Injectievermogen"
+      },
+      "l1_w": {
+        "name": "Vermogen L1"
+      },
+      "l2_w": {
+        "name": "Vermogen L2"
+      },
+      "l3_w": {
+        "name": "Vermogen L3"
+      },
+      "solar_w": {
+        "name": "Zonnevermogen"
+      },
+      "battery_w": {
+        "name": "Batterijvermogen"
+      },
+      "power_w": {
+        "name": "Vermogen"
+      },
+      "import_kwh": {
+        "name": "Netafname"
+      },
+      "export_kwh": {
+        "name": "Netinjectie"
+      },
+      "solar_kwh": {
+        "name": "Zonneproductie"
+      },
+      "charge_kwh": {
+        "name": "Geladen energie"
+      },
+      "discharge_kwh": {
+        "name": "Ontladen energie"
+      },
+      "consumption_kwh": {
+        "name": "Energieverbruik"
+      },
+      "charged_kwh": {
+        "name": "Geleverde laadenergie"
+      },
+      "soc_pct": {
+        "name": "Laadniveau"
+      },
+      "status": {
+        "name": "Laadstatus",
+        "state": {
+          "not_available": "Niet beschikbaar",
+          "available": "Beschikbaar",
+          "connected": "Aangesloten",
+          "charging": "Bezig met laden",
+          "fault": "Storing"
+        }
+      }
+    },
+    "binary_sensor": {
+      "on": {
+        "name": "Schakelstatus"
+      }
+    }
+  }
+}

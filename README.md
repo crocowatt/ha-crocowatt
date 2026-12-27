@@ -1,0 +1,57 @@
+# Crocowatt for Home Assistant
+
+Monitor a Crocowatt EMS over the local network. The integration opens one read-only WebSocket per EMS, discovers the configured devices and receives complete snapshots. It sends no device commands, polls no endpoints and imports no historical data.
+
+## Installation
+
+1. Use a Crocowatt app build that includes `GET /api/stream`. The stream needs no database migration.
+2. In Crocowatt, open **Configuration → API → Tokens** as an administrator. Create a **viewer** API token for Home Assistant and copy it when shown.
+3. Extract the integration ZIP into your Home Assistant configuration directory, or copy the repository's `custom_components/crocowatt` folder into it. Check that `custom_components/crocowatt/manifest.json` is next to your other integrations, under the directory containing `configuration.yaml`.
+4. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, select **Crocowatt**.
+5. Enter the local EMS URL, including its scheme and port if needed, and paste the token. For example, an EMS listening directly on port 8080 could use `http://192.168.1.25:8080`. Use HTTPS with a trusted certificate where available. [Plain HTTP and WebSocket traffic is unencrypted](https://www.rfc-editor.org/rfc/rfc6455.html#section-10.6), including the token.
+
+The integration checks the first snapshot and uses the existing Crocowatt device ID. If the platform supplies no ID, Home Assistant uses its own config entry ID to keep the entities stable. In that case it can detect duplicate URLs but cannot tell if a different EMS takes over the same address. After setup a single connection serves all entities. If the address changes, use **Reconfigure**. If the token is revoked, Home Assistant prompts for a replacement.
+
+## Energy dashboard
+
+Select the following sources in [Energy settings](https://www.home-assistant.io/docs/energy/). Leave Recorder enabled for the selected sensors. The integration leaves existing dashboard settings untouched.
+
+| Source | Device | Select these kWh sensors | Optional power sensor |
+|---|---|---|---|
+| Grid | Grid meter | Grid import and Grid export | Grid power |
+| Solar panels | Each PV inverter | Solar production | Solar power |
+| Home battery | Each battery system | Energy charged and Energy discharged | Battery power |
+| Individual device | Smart load or submeter | Energy consumption | Power |
+| Individual device | EV charger | Energy delivered | Power |
+
+**Use the individual counters for the Energy dashboard.** This lets Home Assistant recognize a reset on each meter separately. The EMS also shows combined solar and battery readings. Adding or removing a device changes those sums immediately, which can create a false spike in energy statistics. Selecting both the individual counters and the combined readings counts energy twice.
+
+Grid import and battery discharge are positive. Export and charging are negative. The EMS total consumption includes smart loads and chargers.
+
+### How to read the sensors
+
+- The EMS normally sends a snapshot every second. Each device has its own measurement cadence. Missing or stale readings become unavailable. A missing measurement never becomes a zero.
+- The EMS forwards each hardware counter in kWh. A meter reset appears directly in that reading. Home Assistant uses [`total_increasing`](https://contributors.home-assistant.io/core/entities/sensor/#long-term-statistics) to handle resets and calculate energy use.
+- Combined solar and battery counters sum the current meters. With two inverters reading 300 and 8,000 kWh, the EMS shows 8,300 kWh.
+- HA Recorder builds statistics from the first observed value. If the meter keeps counting during a disconnect, HA can record the increase when the stream resumes. It cannot reconstruct the timing or recover readings lost to a meter reset during the outage.
+- The integration exposes the measurements available from each device. Power-only devices have no estimated kWh sensor. A missing energy register on one inverter prevents a misleading partial site total.
+- Hybrid systems report separate solar and battery devices. Battery packs that share a single measurement channel appear as one battery system. Multiple batteries need known capacities for a weighted state of charge. A composite smart load exposes its physical members once.
+
+## Development
+
+The integration has been tested with Home Assistant Core 2026.10.4 and Python 3.14. The tests use local WebSocket fixtures and HA Recorder. The optional cross-project test also runs the Crocowatt debug binary against a temporary site with simulated hardware.
+
+```sh
+uv venv --python 3.14
+uv pip install -r requirements-test.txt
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/python -m pytest -q
+```
+
+With the Crocowatt app checked out alongside this repository, build it first and run the complete integration suite.
+
+```sh
+(cd ../app && bash ./scripts/prepare-local-run.sh debug)
+CROCOWATT_APP=../app .venv/bin/python -m pytest -q
+```
