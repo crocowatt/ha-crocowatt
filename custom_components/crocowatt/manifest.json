@@ -1,11 +1,12 @@
 {
   "domain": "crocowatt",
   "name": "Crocowatt",
-  "codeowners": [],
+  "codeowners": ["@RobinElecgator"],
   "config_flow": true,
-  "documentation": "https://crocowatt.energy",
+  "documentation": "https://github.com/crocowatt/ha-crocowatt#readme",
   "integration_type": "hub",
   "iot_class": "local_push",
+  "issue_tracker": "https://github.com/crocowatt/ha-crocowatt/issues",
   "requirements": [],
   "version": "0.1.0"
 }

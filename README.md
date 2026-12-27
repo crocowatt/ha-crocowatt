@@ -1,14 +1,31 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="custom_components/crocowatt/brand/dark_logo.png">
+  <img src="custom_components/crocowatt/brand/logo.png" width="230" alt="Crocowatt">
+</picture>
+
 # Crocowatt for Home Assistant
 
 Monitor a Crocowatt EMS over the local network. The integration opens one read-only WebSocket per EMS, discovers the configured devices and receives complete snapshots. It sends no device commands, polls no endpoints and imports no historical data.
 
 ## Installation
 
-1. Use a Crocowatt app build that includes `GET /api/stream`. The stream needs no database migration.
-2. In Crocowatt, open **Configuration → API → Tokens** as an administrator. Create a **viewer** API token for Home Assistant and copy it when shown.
-3. Extract the integration ZIP into your Home Assistant configuration directory, or copy the repository's `custom_components/crocowatt` folder into it. Check that `custom_components/crocowatt/manifest.json` is next to your other integrations, under the directory containing `configuration.yaml`.
-4. Restart Home Assistant. Under **Settings → Devices & services → Add integration**, select **Crocowatt**.
-5. Enter the local EMS URL, including its scheme and port if needed, and paste the token. For example, an EMS listening directly on port 8080 could use `http://192.168.1.25:8080`. Use HTTPS with a trusted certificate where available. [Plain HTTP and WebSocket traffic is unencrypted](https://www.rfc-editor.org/rfc/rfc6455.html#section-10.6), including the token.
+Use Home Assistant Core 2026.9 or newer and a Crocowatt app build that supports `GET /api/stream`. The stream needs no database migration.
+
+### Install with HACS
+
+[Open Crocowatt in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=crocowatt&repository=ha-crocowatt&category=integration) and add the repository when prompted. To add it manually, open **HACS → ⋮ → Custom repositories**, paste `https://github.com/crocowatt/ha-crocowatt`, choose **Integration** and select **Add**.
+
+Open **Crocowatt** in HACS and select **Download**. Choose `main` if prompted for a version. Restart Home Assistant if HACS requests it.
+
+### Manual installation
+
+Copy the entire `custom_components/crocowatt` folder from this repository into the `custom_components` folder beside your `configuration.yaml`. Restart Home Assistant.
+
+### Connect to the EMS
+
+1. In Crocowatt, open **Configuration → API → Tokens** as an administrator. Create a **viewer** API token for Home Assistant and copy it when shown.
+2. In Home Assistant, open **Settings → Devices & services → Add integration** and select **Crocowatt**.
+3. Enter the local EMS URL, including its scheme and port if needed, and paste the token. For example, an EMS listening directly on port 8080 could use `http://192.168.1.25:8080`. Use HTTPS with a trusted certificate where available. [Plain HTTP and WebSocket traffic is unencrypted](https://www.rfc-editor.org/rfc/rfc6455.html#section-10.6), including the token.
 
 The integration checks the first snapshot and uses the existing Crocowatt device ID. If the platform supplies no ID, Home Assistant uses its own config entry ID to keep the entities stable. In that case it can detect duplicate URLs but cannot tell if a different EMS takes over the same address. After setup a single connection serves all entities. If the address changes, use **Reconfigure**. If the token is revoked, Home Assistant prompts for a replacement.
 
@@ -39,7 +56,7 @@ Grid import and battery discharge are positive. Export and charging are negative
 
 ## Development
 
-The integration has been tested with Home Assistant Core 2026.10.4 and Python 3.14. The tests use local WebSocket fixtures and HA Recorder. The optional cross-project test also runs the Crocowatt debug binary against a temporary site with simulated hardware.
+The integration has been tested with Home Assistant Core 2026.9.0 and 2026.10.4 on Python 3.14. The tests use local WebSocket fixtures and HA Recorder. The optional cross-project test also runs the Crocowatt debug binary against a temporary site with simulated hardware.
 
 ```sh
 uv venv --python 3.14
